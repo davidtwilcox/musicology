@@ -8,6 +8,7 @@ An interactive **Circle of Fifths** visualization. Click any major or minor key 
 
 - **Diatonic chords** highlighted on the circle with Roman numeral labels (I, ii, iii, IV, V, vi, vii°)
 - **Scale notes** displayed as text, on a treble clef staff, and on a piano keyboard with highlighted keys
+- **Play** — the button below the keyboard plays the scale from tonic to octave at 120 BPM, one note per beat, looping until clicked again. Each note is highlighted on the staff and keyboard as it sounds. Playback stops when you pick another key, clear the selection, or switch tabs.
 - **Chord tones** — click any chord (in the diatonic table, borrowed chords, modal interchange, or secondary dominants) to see its notes and intervals in a dedicated Chord Information panel
 - **Key signature** details (number and names of sharps or flats)
 - **Relative key** (shares the same key signature)
@@ -27,6 +28,7 @@ A **Scale Explorer** for any combination of tonic and scale type. Select a tonic
 - **Scale notes** displayed as a text sequence
 - **Staff notation** on a treble clef staff
 - **Piano keyboard** with the scale notes highlighted
+- **Play** — plays the scale from tonic to octave at 120 BPM, looping until clicked again, with each note highlighted on the staff and keyboard. Changing the guitar tuning keeps it playing; choosing another tonic or scale type, or switching tabs, stops it.
 - **Guitar fretboard** showing all scale positions across 12 frets, with tuning selector (Standard, Drop D, DADGAD, All Fourths, All Fourths (Tuned Down), Major 3rds)
 - **Bass guitar fretboard** showing all scale positions across 12 frets (standard tuning)
 
@@ -42,6 +44,7 @@ A **Chord Explorer** for any combination of root note, chord type, and inversion
 - **Chord notes** displayed as a text sequence
 - **Staff notation** on a treble clef staff
 - **Piano keyboard** with the chord notes highlighted
+- **Play** — sounds the chord once, all notes together in the selected inversion. Nothing is highlighted during chord playback.
 - **Inversions** — Root (default), First, Second, and Third inversion; Third is only enabled for four-note chords (tetrads), and First/Second are disabled for power chords
 - **Guitar fretboard** — shows all chord-tone positions across the neck; a position selector (All / 1–5) lets you zoom into any of the five standard neck positions; a tuning selector switches between Standard, Drop D, DADGAD, All Fourths, All Fourths (Tuned Down), and Major 3rds
 
@@ -55,9 +58,11 @@ Choose a tonic, a scale type or mode, and a chord progression. The selectors use
 - **Compatible progressions** — progressions are disabled when any required chord tone falls outside the selected scale, including the seventh in V7. Changing scales clears a selected progression if it is no longer compatible.
 - **Chord table** — shows each chord in order, with its numeral, name, quality, and scale degree.
 - **Piano keyboards** — one keyboard per chord, with independent Root, First, and Second inversion controls; seventh chords also offer Third inversion.
+- **Play** — the button to the left of Optimize plays each chord of the progression in order, one chord per beat at 120 BPM, using each chord's selected inversion, and loops until clicked again. Changing an inversion or clicking Optimize while it plays keeps it going with the new voicings; choosing another tonic, scale, or progression, or switching tabs, stops it. The chord being played is highlighted in the chord table, and its keys are highlighted on its keyboard.
+- **Optimize** — the Optimize button below the chord table chooses each chord's inversion to minimize the total number of keys every finger moves from one chord to the next, across the whole progression. Keys are counted as steps of the selected scale (so G to A in C major is one key). Ties favor the voicing that keeps the most fingers moving in the same direction, then lower inversions earlier in the progression.
 - **Automatic ordering** — progressions compare from left to right, by chord number and then quality (major, minor, diminished) at each position. Accidentals and seventh extensions do not affect the chord number.
 
-Progressions include I-V-vi-IV, I-vi-IV-V, i-iv-V7-i, i-v-♭VII-IV, i-VI-II-VII, i-VI-III-VII, i-VI-VII, i-VII-VI-V, and vi-IV-I-V. Bare numerals refer to degrees of the selected scale; ♭VII explicitly denotes the flattened seventh relative to major.
+Progressions include I-I-I-I-IV-IV-I-I-V-IV-I-V (12-bar blues), I-IV-V, I-IV-vi-V, I-V-IV-IV-I-V-I-V, I-V-IV-V, I-V-vi-IV, I-V-vi-iii-IV, I-vi-IV-V, i-iv-V7-i, i-v-♭VII-IV, i-VI-II-VII, i-VI-III-VII, i-VI-VII, i-VII-VI-V, i-♭VII-♭VI, i-♭VII-♭VI-V, ii-V-I, IV-V-I-vi, vi-ii-V-I, vi-IV-I-V, and vi-V-IV-V. Bare numerals refer to degrees of the selected scale; flat numerals such as ♭VII and ♭VI are relative to major.
 
 ## Usage
 

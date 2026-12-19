@@ -9,10 +9,15 @@ for (const [tonic, scale, progression, expected] of [
     ['C', 'Natural minor', 'i-VI-III-VII', ['Cm', 'A♭', 'E♭', 'B♭']],
     ['C', 'Dorian', 'i-v-♭VII-IV', ['Cm', 'Gm', 'B♭', 'F']],
     ['A', 'Harmonic minor', 'i-iv-V7-i', ['Am', 'Dm', 'E7', 'Am']],
-    ['D♯', 'Major', 'I-V-vi-IV', ['E♭', 'B♭', 'Cm', 'A♭']]
+    ['D♯', 'Major', 'I-V-vi-IV', ['E♭', 'B♭', 'Cm', 'A♭']],
+    ['A', 'Harmonic minor', 'i-♭VII-♭VI-V', null],
+    ['A', 'Natural minor', 'i-♭VII-♭VI', ['Am', 'G', 'F']],
+    ['C', 'Major', 'vi-ii-V-I', ['Am', 'Dm', 'G', 'C']],
+    ['G', 'Major', 'I-V-vi-iii-IV', ['G', 'D', 'Em', 'Bm', 'C']]
 ]) {
     test(`${progression} in ${tonic} ${scale}`, () => {
-        assert.deepEqual(names(app.getProgressionChords(tonic, scale, progression)), expected);
+        const chords = app.getProgressionChords(tonic, scale, progression);
+        assert.deepEqual(expected === null ? chords : names(chords), expected);
     });
 }
 
@@ -34,6 +39,26 @@ test('V7 requires its minor seventh as well as a major triad', () => {
     assert.equal(app.getProgressionChords('C', 'Major pentatonic', 'I7'), null);
     const dominant = app.getProgressionChords('C', 'Harmonic minor', 'V7')[0];
     assert.deepEqual(Array.from(dominant.notes), ['G', 'B', 'D', 'F']);
+});
+
+const optimize = (tonic, scale, progression) => Array.from(app.optimizeProgressionInversions(
+    app.getProgressionChords(tonic, scale, progression), app.computeScaleNotes(tonic, scale)));
+
+test('optimize minimizes keys moved across the whole progression', () => {
+    // I first inversion, IV root, vi second inversion, V second inversion.
+    assert.deepEqual(optimize('C', 'Major', 'I-IV-vi-V'), [1, 0, 2, 2]);
+    assert.deepEqual(optimize('C', 'Major', 'ii-V-I'), [0, 2, 1]);
+});
+
+test('optimize handles chords with different note counts', () => {
+    // Cm, Fm second inversion (C F A♭), G7 second inversion (D F G B), Cm.
+    assert.deepEqual(optimize('C', 'Harmonic minor', 'i-iv-V7-i'), [0, 2, 2, 0]);
+});
+
+test('optimize keeps repeated chords in place', () => {
+    const inversions = optimize('C', 'Major', 'I-I-I-I-IV-IV-I-I-V-IV-I-V');
+    assert.equal(new Set(inversions.slice(0, 4)).size, 1);
+    assert.equal(inversions[4], inversions[5]);
 });
 
 test('sort compares chord numbers before quality at each position', () => {

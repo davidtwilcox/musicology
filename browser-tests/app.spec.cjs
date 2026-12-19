@@ -3,6 +3,19 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const appURL = pathToFileURL(path.join(__dirname, '../index.html')).href;
 
+// Record the frequency of every tone the app starts, in order.
+async function recordTones(page) {
+    await page.addInitScript(() => {
+        window.startedTones = [];
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function(...args) {
+            window.startedTones.push(Math.round(this.frequency.value));
+            return start.apply(this, args);
+        };
+    });
+    await page.reload();
+}
+
 const choose = (page, id, name) => page.locator(id).getByRole('button', { name, exact: true }).click();
 
 async function progression(page, scale = 'Major', name = 'I-V-vi-IV') {
@@ -62,6 +75,75 @@ test('key selection and collapsed sections work with the keyboard', async ({ pag
     await expect(page.locator('#chord-info-panel')).toBeHidden();
 });
 
+test('keys tab plays the scale in a loop and highlights each note', async ({ page }) => {
+    await page.getByRole('button', { name: 'C major', exact: true }).click();
+    const play = page.locator('#tab-keys .scale-play-btn');
+    await expect(play).toHaveText(/Play/);
+    const section = play.locator('xpath=ancestor::div[contains(@class,"info-section-content")]');
+    const piano = await section.locator('.piano-svg').boundingBox();
+    expect((await play.boundingBox()).y).toBeGreaterThanOrEqual(piano.y + piano.height);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(play).toHaveText(/Stop/);
+    await expect(section.locator('.staff-svg ellipse.playing')).toHaveAttribute('data-note-index', '0');
+    await expect(section.locator('.piano-svg path.playing')).toHaveAttribute('data-note-index', '0');
+    await expect(section.locator('.staff-svg ellipse.playing')).toHaveAttribute('data-note-index', '1');
+    await expect(section.locator('.piano-svg path.playing')).toHaveAttribute('data-note-index', '1');
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await expect(play).toHaveText(/Play/);
+    await expect(section.locator('.playing')).toHaveCount(0);
+    await play.click();
+    await page.getByRole('tab', { name: 'Scales', exact: true }).click();
+    await page.getByRole('tab', { name: 'Keys', exact: true }).click();
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await expect(section.locator('.playing')).toHaveCount(0);
+});
+
+test('scales tab plays the selected scale and keeps playing across tuning changes', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Scales', exact: true }).click();
+    await choose(page, '#scale-tonic-list', 'A');
+    await choose(page, '#scale-type-list', 'Minor pentatonic');
+    const result = page.locator('#scale-result');
+    const play = result.locator('.scale-play-btn');
+    const section = play.locator('xpath=ancestor::div[contains(@class,"info-section-content")]');
+    const piano = await section.locator('.piano-svg').boundingBox();
+    expect((await play.boundingBox()).y).toBeGreaterThanOrEqual(piano.y + piano.height);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.locator('.staff-svg ellipse.playing')).toHaveAttribute('data-note-index', '0');
+    await expect(section.locator('.piano-svg path.playing')).toHaveAttribute('data-note-index', '0');
+    await result.getByRole('button', { name: 'Drop D', exact: true }).click();
+    await expect(result.locator('.scale-play-btn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.locator('.staff-svg ellipse.playing')).toHaveAttribute('data-note-index', '2');
+    await choose(page, '#scale-type-list', 'Major');
+    await expect(result.locator('.scale-play-btn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(result.locator('.playing')).toHaveCount(0);
+    await result.locator('.scale-play-btn').click();
+    await page.getByRole('tab', { name: 'Keys', exact: true }).click();
+    await page.getByRole('tab', { name: 'Scales', exact: true }).click();
+    await expect(result.locator('.scale-play-btn')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('chords tab plays the chord once without highlighting', async ({ page }) => {
+    await recordTones(page);
+    await page.getByRole('tab', { name: 'Chords', exact: true }).click();
+    await choose(page, '#chord-root-list', 'C');
+    await choose(page, '#chord-type-list', 'Major');
+    await choose(page, '#chord-inversion-list', 'First');
+    const result = page.locator('#chord-result');
+    const play = result.locator('.chord-play-btn');
+    const piano = await result.locator('.piano-svg').boundingBox();
+    expect((await play.boundingBox()).y).toBeGreaterThanOrEqual(piano.y + piano.height);
+    await play.click();
+    // E4, G4 and C5 sound together, once.
+    await expect.poll(() => page.evaluate(() => window.startedTones)).toEqual([330, 392, 523]);
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => window.startedTones)).toEqual([330, 392, 523]);
+    await expect(result.locator('.playing')).toHaveCount(0);
+    await expect(play).not.toHaveAttribute('aria-pressed', /.*/);
+});
+
 test('scales and chords render independently and enforce inversion limits', async ({ page }) => {
     await page.getByRole('tab', { name: 'Scales', exact: true }).click();
     await choose(page, '#scale-tonic-list', 'D');
@@ -103,6 +185,62 @@ test('progressions filter chords and preserve independent inversion controls', a
     await expect(result.getByRole('button', { name: 'Third inversion' })).toHaveAttribute('aria-pressed', 'true');
     await choose(page, '#progression-tonic-list', 'C');
     await expect(result).toBeHidden();
+});
+
+test('optimize selects inversions that minimize finger movement', async ({ page }) => {
+    await progression(page, 'Major', 'I-IV-vi-V');
+    const result = page.locator('#progression-result');
+    const optimize = result.getByRole('button', { name: 'Optimize', exact: true });
+    const table = await result.locator('.chord-table').boundingBox();
+    const button = await optimize.boundingBox();
+    expect(button.y).toBeGreaterThanOrEqual(table.y + table.height);
+    await optimize.click();
+    await expect(optimize).toBeFocused();
+    const groups = result.getByRole('group');
+    for (const [index, name] of ['First inversion', 'Root', 'Second inversion', 'Second inversion'].entries()) {
+        await expect(groups.nth(index).getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    }
+});
+
+test('progression playback loops chords using the selected inversions and highlights the current chord', async ({ page }) => {
+    await recordTones(page);
+    await progression(page);
+    const result = page.locator('#progression-result');
+    const play = result.locator('#progression-play');
+    const optimize = result.locator('#progression-optimize');
+    const playBox = await play.boundingBox(), optimizeBox = await optimize.boundingBox();
+    expect(playBox.x + playBox.width).toBeLessThanOrEqual(optimizeBox.x);
+    expect(Math.abs(playBox.y - optimizeBox.y)).toBeLessThan(2);
+    const tones = () => page.evaluate(() => window.startedTones);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    // The current chord's table row and keyboard are highlighted, one chord at a time.
+    const row = result.locator('.chord-table tr.playing');
+    const section = result.locator('section.playing');
+    for (const step of ['0', '1', '2', '3', '0']) {
+        await expect(row).toHaveAttribute('data-chord-step', step);
+        await expect(section).toHaveAttribute('data-chord-step', step);
+    }
+    await expect(section.locator('.piano-svg path[data-note-index]')).toHaveCount(3);
+    expect(await section.locator('.piano-svg path[data-note-index]').first().evaluate(el => getComputedStyle(el).fill)).toBe('rgb(245, 158, 11)');
+    // C, G, Am, F in root position, then the loop starts again on C.
+    await expect.poll(async () => (await tones()).length, { timeout: 4000 }).toBeGreaterThanOrEqual(15);
+    expect((await tones()).slice(0, 15)).toEqual([262, 330, 392, 392, 494, 587, 440, 523, 659, 349, 440, 523, 262, 330, 392]);
+    // Changing an inversion keeps playing with the new voicing: G first inversion is B, D, G.
+    await result.getByRole('group').nth(1).getByRole('button', { name: 'First inversion' }).click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    const before = (await tones()).length;
+    await expect.poll(async () => (await tones()).slice(before).join(','), { timeout: 4000 }).toContain('494,587,784');
+    await expect(row).toHaveCount(1);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await expect(result.locator('.playing')).toHaveCount(0);
+    const stopped = (await tones()).length;
+    await page.waitForTimeout(800);
+    expect((await tones()).length).toBe(stopped);
+    await play.click();
+    await choose(page, '#progression-list', 'I-vi-IV-V');
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('populated tabs fit the viewport and progression keyboards stack vertically', async ({ page }, testInfo) => {

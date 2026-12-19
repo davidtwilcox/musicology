@@ -28,7 +28,8 @@ module.exports = function loadApp() {
     const exports = `globalThis.app = {
         computeScaleNotes, computeScale, noteToSemitone, getScale, getChords,
         getChordTones, getChromaticMediants, compareProgressions, getProgressionChords,
-        renderPianoSvg, renderChordResult, makeCollapsible, esc,
+        optimizeProgressionInversions,
+        renderPianoSvg, renderStaffSvg, renderChordResult, makeCollapsible, esc,
         CHROMATIC_TONES, SCALE_TYPES, PROGRESSIONS,
         setInversion(value) { selectedInversion = value; }
     }; return;`;

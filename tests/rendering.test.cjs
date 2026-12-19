@@ -91,3 +91,23 @@ test('all progression chord inversions fit on the rendered keyboard', () => {
 test('generated HTML escapes markup in text', () => {
     assert.equal(loadApp().esc('<script>&'), '&lt;script&gt;&amp;');
 });
+
+test('staff notes and piano keys carry note indexes for playback highlighting', () => {
+    const app = loadApp();
+    const notes = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'];
+    const indexes = svg => [...svg.matchAll(/data-note-index="(\d+)"/g)].map(match => Number(match[1])).sort((a, b) => a - b);
+    assert.deepEqual(indexes(app.renderStaffSvg(notes)), [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(indexes(app.renderPianoSvg(notes)), [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(indexes(app.renderPianoSvg(['F♯', 'A♯', 'C♯'])), [0, 1, 2]);
+});
+
+test('chord play button carries the displayed voicing', () => {
+    const app = loadApp();
+    const notes = html => html.match(/class="pos-btn chord-play-btn" data-notes="([^"]*)"/)[1];
+    app.setInversion('Root');
+    assert.equal(notes(app.renderChordResult('C', 'Major')), 'C,E,G');
+    app.setInversion('First');
+    assert.equal(notes(app.renderChordResult('C', 'Major')), 'E,G,C');
+    app.setInversion('Third');
+    assert.equal(notes(app.renderChordResult('G', '7th')), 'F,G,B,D');
+});
